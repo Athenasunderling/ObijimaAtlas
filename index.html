@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obojima DM Atlas — Field Journal & Island Map</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Google Fonts: Storybook Serif + Clean Journal Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --canopy-dark: #1b3124;
+      --canopy-mid: #2c4a38;
+      --moss-green: #476b53;
+      --sage-light: #7b9e84;
+      --sunlit-leaf: #a9c47f;
+      --bark-dark: #3e2b1d;
+      --bark-warm: #5c402b;
+      --terracotta: #8c3b2b;
+      --terracotta-soft: #b35946;
+      --parchment-bg: #f7f3e8;
+      --parchment-stat: #f3ecda;
+      --paper-line: #d4dfce;
+      --margin-red: #c97c6d;
+      --lily-white: #fdfcf9;
+      --ink-dark: #26221c;
+      --ink-muted: #5b5347;
+      --shadow-deep: 0 12px 32px rgba(20, 36, 26, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: var(--canopy-dark);
+      color: var(--ink-dark);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- TOP FOREST HEADER --- */
+    header {
+      background: linear-gradient(135deg, var(--canopy-dark) 0%, var(--canopy-mid) 55%, var(--bark-dark) 100%);
+      color: var(--lily-white);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid var(--bark-warm);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      z-index: 1000;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.55rem;
+      letter-spacing: 0.5px;
+      color: var(--lily-white);
+      text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--sunlit-leaf);
+      display: block;
+      margin-top: -3px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: var(--moss-green);
+      color: var(--lily-white);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+
+    .btn:hover { background: var(--sage-light); transform: translateY(-1px); }
+    .btn.active { background: var(--terracotta); border-color: #f3c6bd; box-shadow: 0 0 10px rgba(179,89,70,0.5); }
+    .btn-bark { background: var(--bark-warm); }
+    .btn-bark:hover { background: #735137; }
+    .btn-terracotta { background: var(--terracotta); }
+    .btn-terracotta:hover { background: var(--terracotta-soft); }
+    .btn-sm { padding: 4px 10px; font-size: 0.76rem; }
+
+    .search-box {
+      background: rgba(253, 252, 249, 0.14);
+      border: 1px solid rgba(253, 252, 249, 0.3);
+      color: var(--lily-white);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      width: 190px;
+      outline: none;
+    }
+    .search-box::placeholder { color: rgba(253, 252, 249, 0.65); }
+    .search-box:focus { background: rgba(253, 252, 249, 0.22); border-color: var(--sunlit-leaf); }
+
+    /* --- MAIN WORKSPACE --- */
+    .workspace {
+      position: relative;
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #map {
+      flex: 1;
+      height: 100%;
+      background: #17291f;
+      z-index: 1;
+    }
+
+    /* Filter Bar Floating on Map */
+    .map-filters {
+      position: absolute;
+      top: 12px;
+      left: 54px;
+      z-index: 500;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(27, 49, 36, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 6px 10px;
+      border-radius: 24px;
+      border: 1px solid var(--bark-warm);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .filter-chip {
+      background: transparent;
+      color: #dce8df;
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 3px 10px;
+      border-radius: 14px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .filter-chip.active {
+      background: var(--sunlit-leaf);
+      color: var(--canopy-dark);
+      border-color: var(--sunlit-leaf);
+    }
+
+    .pin-mode-banner {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 600;
+      background: var(--terracotta);
+      color: var(--lily-white);
+      padding: 8px 18px;
+      border-radius: 24px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      border: 2px solid var(--lily-white);
+    }
+    .pin-mode-banner.show { display: flex; }
+
+    /* Custom Leaflet Pin */
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid var(--lily-white);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      transition: transform 0.15s ease;
+    }
+    .custom-pin:hover { transform: rotate(-45deg) scale(1.15); }
+    .custom-pin span {
+      transform: rotate(45deg);
+      font-size: 15px;
+    }
+    .pin-Settlement { background: #3b6e4c; }
+    .pin-Spirit { background: #6b4c7a; }
+    .pin-Shop { background: #9c622b; }
+    .pin-Hazard { background: #8c3b2b; }
+    .pin-Landmark { background: #356875; }
+
+    /* --- SLIDE-OUT LOCATION & DIRECTORY DRAWER --- */
+    .drawer {
+      width: 440px;
+      max-width: 94vw;
+      background: var(--parchment-bg);
+      border-left: 4px solid var(--bark-warm);
+      box-shadow: -8px 0 28px rgba(0,0,0,0.35);
+      z-index: 700;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease;
+      position: relative;
+    }
+    .drawer.collapsed {
+      transform: translateX(100%);
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+    }
+
+    .drawer-header {
+      background: linear-gradient(135deg, var(--canopy-mid), var(--bark-dark));
+      color: var(--lily-white);
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px solid var(--sunlit-leaf);
+    }
+
+    .drawer-header h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.45rem;
+      line-height: 1.15;
+    }
+
+    .drawer-sub {
+      font-size: 0.78rem;
+      color: var(--sunlit-leaf);
+      margin-top: 2px;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .section-card {
+      background: var(--lily-white);
+      border: 1px solid #d8ceb8;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(62,43,29,0.06);
+    }
+
+    .section-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--bark-dark);
+      border-bottom: 1px solid #e2d8c3;
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .lore-text {
+      font-family: 'Lora', serif;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--ink-dark);
+      white-space: pre-wrap;
+    }
+
+    /* Clickable Cross-Reference Pills */
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .ref-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .ref-tag:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.14); }
+    .tag-npc { background: #e3efe6; color: #1f472c; border-color: #9ec2a8; }
+    .tag-loc { background: #efe6d8; color: #593a1e; border-color: #cbb392; }
+    .tag-org { background: #f3e2de; color: #782b1d; border-color: #d49f94; }
+
+    /* --- NOTEBOOK PAPER MODAL FOR NPCs --- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 31, 23, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 1200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .notebook-wrapper {
+      width: 820px;
+      max-width: 96vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Physical Index Tabs on Top of Notebook */
+    .notebook-tabs {
+      display: flex;
+      gap: 6px;
+      padding-left: 38px;
+      z-index: 2;
+    }
+
+    .nb-tab {
+      padding: 8px 18px;
+      border-radius: 12px 12px 0 0;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 2px solid var(--bark-warm);
+      border-bottom: none;
+      background: #dfd6c3;
+      color: var(--bark-dark);
+      transition: all 0.15s ease;
+      transform: translateY(3px);
+    }
+    .nb-tab.active {
+      background: var(--lily-white);
+      color: var(--canopy-dark);
+      transform: translateY(0);
+      padding-bottom: 11px;
+    }
+    .nb-tab[data-tab="statblock"].active { background: var(--parchment-stat); color: var(--terracotta); }
+    .nb-tab[data-tab="ledger"].active { background: #f4f7f1; color: var(--canopy-mid); }
+
+    /* The Lined Notebook Sheet */
+    .notebook-page {
+      background-color: var(--lily-white);
+      background-image:
+        linear-gradient(90deg, transparent 46px, var(--margin-red) 46px, var(--margin-red) 48px, transparent 48px),
+        repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, var(--paper-line) 28px);
+      border: 2px solid var(--bark-warm);
+      border-radius: 6px 14px 14px 6px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.5), inset 14px 0 22px rgba(92, 64, 43, 0.08);
+      padding: 20px 26px 26px 64px;
+      overflow-y: auto;
+      max-height: calc(92vh - 46px);
+      position: relative;
+    }
+
+    /* Spiral / Stitched Binding Holes on Left Edge */
+    .notebook-page::before {
+      content: "";
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      left: 14px;
+      width: 14px;
+      background-image: radial-gradient(circle, var(--bark-dark) 4px, transparent 5px);
+      background-size: 14px 34px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .notebook-page.statblock-mode {
+      background-image: none;
+      background-color: var(--parchment-stat);
+    }
+
+    .nb-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .npc-header-grid {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .polaroid-frame {
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+      background: #fff;
+      padding: 6px 6px 18px 6px;
+      border: 1px solid #d2c7b2;
+      box-shadow: 2px 4px 10px rgba(0,0,0,0.16);
+      transform: rotate(-2deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .polaroid-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .polaroid-placeholder {
+      font-size: 2.4rem;
+      color: var(--sage-light);
+    }
+
+    .npc-title-block h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.95rem;
+      color: var(--canopy-dark);
+      line-height: 1.05;
+    }
+
+    .npc-subtitle {
+      font-family: 'Lora', serif;
+      font-style: italic;
+      color: var(--bark-warm);
+      font-size: 0.98rem;
+      margin: 3px 0 8px;
+    }
+
+    .attitude-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--moss-green);
+      color: #fff;
+    }
+
+    .nb-field {
+      margin-bottom: 14px;
+    }
+    .nb-label {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 700;
+      font-size: 1.08rem;
+      color: var(--terracotta);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 2px;
+    }
+    .nb-content {
+      font-family: 'Lora', serif;
+      font-size: 0.94rem;
+      line-height: 28px; /* aligns with notebook ruled lines */
+      color: var(--ink-dark);
+      white-space: pre-wrap;
+    }
+
+    /* --- OBOJIMA 5E STAT BLOCK STYLING (MATCHING JUMAGA REFERENCE) --- */
+    .obojima-statblock {
+      font-family: 'Nunito', sans-serif;
+      color: #231d18;
+    }
+    .sb-header {
+      border-bottom: 2px solid var(--terracotta);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+    .sb-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--terracotta);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .sb-meta {
+      font-style: italic;
+      font-size: 0.92rem;
+      color: #4a3f35;
+    }
+    .sb-divider {
+      height: 2px;
+      background: linear-gradient(90deg, var(--terracotta), transparent);
+      margin: 8px 0;
+    }
+    .sb-line {
+      font-size: 0.9rem;
+      line-height: 1.45;
+      margin-bottom: 3px;
+    }
+    .sb-line strong { color: var(--terracotta); }
+
+    .sb-abilities {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      text-align: center;
+      border-top: 2px solid var(--terracotta);
+      border-bottom: 2px solid var(--terracotta);
+      padding: 8px 0;
+      margin: 10px 0;
+      background: rgba(140, 59, 43, 0.05);
+    }
+    .sb-stat-label {
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--terracotta);
+    }
+    .sb-stat-val {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .sb-section-head {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--terracotta);
+      border-bottom: 1px solid var(--terracotta);
+      margin: 12px 0 6px;
+      padding-bottom: 2px;
+    }
+
+    .sb-block-text {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    /* --- FORMS & EDITOR MODALS --- */
+    .form-modal {
+      background: var(--parchment-bg);
+      border: 3px solid var(--bark-warm);
+      border-radius: 14px;
+      width: 680px;
+      max-width: 95vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-deep);
+      overflow: hidden;
+    }
+    .form-header {
+      background: var(--canopy-dark);
+      color: var(--lily-white);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--sunlit-leaf);
+    }
+    .form-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--bark-dark);
+      text-transform: uppercase;
+    }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 7px 10px;
+      border: 1px solid #c5b89e;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      background: var(--lily-white);
+    }
+    .form-group textarea { min-height: 68px; resize: vertical; }
+    .form-footer {
+      padding: 12px 18px;
+      background: #ebe4d3;
+      border-top: 1px solid #d1c6ae;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .stat-grid-inputs {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .npc-header-grid { flex-direction: column; }
+      .notebook-page { padding: 16px 16px 20px 54px; }
+      .form-body { grid-template-columns: 1fr; }
+      .sb-abilities { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER WITH LILY OF THE VALLEY SVG -->
+  <header>
+    <div class="brand">
+      <!-- Lily of the Valley Botanical Emblem -->
+      <svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 56C16 36 28 18 50 10" stroke="#a9c47f" stroke-width="3" stroke-linecap="round"/>
+        <path d="M18 54C10 42 12 24 26 16C24 30 22 44 18 54Z" fill="#476b53" stroke="#a9c47f" stroke-width="1.5"/>
+        <path d="M26 26C21 26 18 30 18 35H34C34 30 31 26 26 26Z" fill="#fdfcf9"/>
+        <circle cx="26" cy="36" r="2.2" fill="#e8d27a"/>
+        <path d="M38 19C33 19 30 23 30 28H46C46 23 43 19 38 19Z" fill="#fdfcf9"/>
+        <circle cx="38" cy="29" r="2.2" fill="#e8d27a"/>
+        <path d="M48 13C44 13 41 16 41 20H55C55 16 52 13 48 13Z" fill="#fdfcf9"/>
+      </svg>
+      <div>
+        <h1>Obojima DM Atlas</h1>
+        <span>Tales from the Tall Grass • Field Journal</span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="globalSearch" class="search-box" placeholder="Search NPCs, places, orgs..." oninput="handleSearch(this.value)" />
+      <button class="btn" id="btnPinMode" onclick="togglePinMode()">📍 Drop Map Pin</button>
+      <button class="btn btn-bark" onclick="openNpcForm()">+ New NPC</button>
+      <button class="btn btn-bark" onclick="openOrgForm()">+ New Org</button>
+      <button class="btn" onclick="openDirectoryDrawer()">📖 Directory</button>
+      <button class="btn" onclick="openSyncModal()">⚙ Sheet Sync</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <div id="map"></div>
+
+    <!-- Category Filters -->
+    <div class="map-filters">
+      <button class="filter-chip active" data-cat="ALL" onclick="setFilter('ALL', this)">All Pins</button>
+      <button class="filter-chip" data-cat="Settlement" onclick="setFilter('Settlement', this)">🏘 Settlements</button>
+      <button class="filter-chip" data-cat="Spirit" onclick="setFilter('Spirit', this)">✨ Spirit Sites</button>
+      <button class="filter-chip" data-cat="Shop" onclick="setFilter('Shop', this)">🍵 Shops & Inns</button>
+      <button class="filter-chip" data-cat="Landmark" onclick="setFilter('Landmark', this)">🌿 Landmarks</button>
+      <button class="filter-chip" data-cat="Hazard" onclick="setFilter('Hazard', this)">⚠ Hazards</button>
+    </div>
+
+    <!-- Pin Mode Prompt -->
+    <div class="pin-mode-banner" id="pinBanner">
+      <span>Click anywhere on the island of Obojima to place your new pin!</span>
+      <button class="btn btn-sm btn-bark" onclick="togglePinMode(false)">Cancel</button>
+    </div>
+
+    <!-- Slide-out Location / Directory Drawer -->
+    <aside class="drawer collapsed" id="sideDrawer">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawerTitle">Obojima Directory</h2>
+          <div class="drawer-sub" id="drawerSub">Select a pin on the map or browse entries</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm btn-bark" id="btnEditLoc" style="display:none;" onclick="editCurrentLocation()">Edit</button>
+          <button class="btn btn-sm" onclick="closeDrawer()">✕</button>
+        </div>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- 3-TAB NOTEBOOK PAPER MODAL FOR NPCs -->
+  <div class="modal-backdrop" id="npcModal" onclick="if(event.target===this) closeNpcModal()">
+    <div class="notebook-wrapper">
+      <div class="notebook-tabs">
+        <button class="nb-tab active" data-tab="profile" onclick="switchNpcTab('profile')">🌿 Profile & Lore</button>
+        <button class="nb-tab" data-tab="statblock" onclick="switchNpcTab('statblock')">⚔ 5e Stat Block</button>
+        <button class="nb-tab" data-tab="ledger" onclick="switchNpcTab('ledger')">🎒 Inventory, Services & Quests</button>
+      </div>
+
+      <div class="notebook-page" id="notebookPage">
+        <div class="nb-top-bar">
+          <div id="npcBreadcrumb"></div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm btn-bark" onclick="editCurrentNpc()">✎ Edit Entry</button>
+            <button class="btn btn-sm btn-terracotta" onclick="closeNpcModal()">Close Journal ✕</button>
+          </div>
+        </div>
+        <div id="npcTabContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORGANIZATION DOSSIER MODAL -->
+  <div class="modal-backdrop" id="orgModal" onclick="if(event.target===this) closeOrgModal()">
+    <div class="form-modal" style="width: 620px;">
+      <div class="form-header">
+        <h3 id="orgModalTitle" style="font-family:'Cormorant Garamond',serif; font-size:1.45rem;">Organization</h3>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm btn-bark" onclick="editCurrentOrg()">✎ Edit</button>
+          <button class="btn btn-sm" onclick="closeOrgModal()">✕</button>
+        </div>
+      </div>
+      <div class="drawer-body" id="orgModalBody"></div>
+    </div>
+  </div>
+
+  <!-- EDITOR MODAL (Locations / NPCs / Orgs / Sync) -->
+  <div class="modal-backdrop" id="editorModal" onclick="if(event.target===this) closeEditorModal()">
+    <div class="form-modal">
+      <div class="form-header">
+        <h3 id="editorTitle" style="font-family:'Cormorant Garamond',serif; font-size:1.4rem;">Edit Record</h3>
+        <button class="btn btn-sm" onclick="closeEditorModal()">✕</button>
+      </div>
+      <div class="form-body" id="editorBody"></div>
+      <div class="form-footer" id="editorFooter"></div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // --- CONFIG & STATE ---
+    const MAP_URL = 'https://media.dndbeyond.com/compendium-images/ottg/McuWlrZNUT8gRekZ/map-02.01-obojima.png';
+    const STORAGE_KEY = 'obojima_dm_atlas_v1';
+    const SCRIPT_URL_KEY = 'obojima_apps_script_url';
+
+    let state = {
+      locations: [],
+      npcs: [],
+      organizations: []
+    };
+
+    let map, markersLayer;
+    let activeFilter = 'ALL';
+    let pinDropMode = false;
+    let currentLocationId = null;
+    let currentNpcId = null;
+    let currentNpcTab = 'profile';
+    let npcHistory = [];
+    let currentOrgId = null;
+
+    // --- SEED DATA (Includes Jumaga from your attached stat block!) ---
+    const SEED_DATA = {
+      locations: [
+        {
+          id: 'loc_yatamon',
+          name: 'Yatamon',
+          region: 'The Gale Fields',
+          category: 'Settlement',
+          x: 1120,
+          y: 980,
+          atmosphere: 'Bustling coastal crossroads filled with wind-chimes, ramen stalls, and weathered shrines.',
+          description: 'The largest town on Obojima, built around ancient stone terraces and wooden boardwalks overlooking the southern sea.',
+          rumors_hooks: '• The Mariners’ Guild is paying extra for dive-salvage near the sunken ferry.\n• Strange orange lights have been spotted high above Mount Arbora at dusk.',
+          organizations: 'org_mariners'
+        },
+        {
+          id: 'loc_arbora',
+          name: 'Mount Arbora Canopy',
+          region: 'Mount Arbora',
+          category: 'Spirit',
+          x: 1480,
+          y: 1450,
+          atmosphere: 'Misty giant boughs, drifting bioluminescent spores, and deep resonant echoes.',
+          description: 'Towering ancient trees whose upper branches pierce the cloud layer. Home to great beast spirits and hermit alchemists.',
+          rumors_hooks: '• A massive sky salamander sleeps among the highest branches—disturbing its territory brings paralyzing storms.',
+          organizations: ''
+        }
+      ],
+      npcs: [
+        {
+          id: 'npc_jumaga',
+          name: 'Jumaga the Sky Salamander',
+          title: 'Great Beast Spirit of Mount Arbora',
+          species_type: 'Gargantuan Beast (Great Spirit)',
+          attitude: 'Wary / Territorial',
+          location_id: 'loc_arbora',
+          portrait_url: '',
+          physical_desc: 'A colossal, sleek-bodied salamander whose mottled mossy-green scales shift colors to match the clouds and forest canopy. When angered or wounded, its skin ignites into a brilliant, warning sunset-orange.',
+          personality_voice: 'Ancient, serene, and deeply protective of Obojima’s high winds. Communicates through low, resonant thrums that vibrate in your chest rather than spoken words.',
+          notes: 'Understands Common and Torum. If slain, a new great beast spirit is immediately born somewhere on the island.',
+          linked_npcs: '',
+          linked_locations: 'loc_arbora',
+          linked_orgs: '',
+          has_statblock: 'yes',
+          stat_meta: 'Gargantuan Beast, Neutral',
+          ac: '22 (natural armor)',
+          hp: '462 (25d20 + 200)',
+          speed: '20 ft., Flying 150 ft.',
+          str: '24 (+7)', dex: '24 (+7)', con: '26 (+8)', int: '13 (+1)', wis: '16 (+3)', cha: '30 (+10)',
+          saves: 'Dex +14, Con +15',
+          skills: 'Perception +10, Stealth +14',
+          resist_immune: 'Damage Immunities: Bludgeoning, Piercing, and Slashing from Nonmagical Attacks',
+          senses: 'Darkvision 120 ft., Truesight 60 ft., Passive Perception 20',
+          languages: 'understands Common and Torum but can’t speak',
+          cr_pb: '23 (50,000 XP) | PB +7',
+          traits: 'Color Shift. Jumaga naturally changes color to blend into its environment, giving it advantage on Dexterity (Stealth) checks made to hide from creatures that are more than 300 feet away from it.\n\nLegendary Resistance (3/Day). If Jumaga fails a saving throw, it can choose to succeed instead.\n\nMagic Weapons. Jumaga’s weapon attacks are magical.\n\nNew Life. When Jumaga dies, a new great beast is born into the world.\n\nSpirit of Obojima (1/Day). If Jumaga drops below 200 hit points, its color turns a bright orange for 1 minute. For the duration, its Chomp attack deals an extra 5 (1d10) poison damage on a hit, and it regains 5 (1d10) hit points each time it’s targeted by a spell of 3rd level or lower.',
+          actions: 'Multiattack. Jumaga makes three attacks: two with its Chomp and one with its Tail.\n\nChomp. Melee Weapon Attack: +14 to hit, reach 15 ft., one target. Hit: 21 (4d6 + 7) piercing damage.\n\nTail. Melee Weapon Attack: +14 to hit, reach 30 ft., one target. Hit: 25 (4d8 + 7) bludgeoning damage.\n\nParalyzing Breath (Recharge 5–6). Jumaga exhales its paralyzing breath in a 60-foot cone. Each creature in that area must succeed on a DC 23 Constitution saving throw or be paralyzed for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.',
+          legendary_actions: 'Jumaga can take 3 legendary actions, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature’s turn. Jumaga regains spent legendary actions at the start of its turn.\n\nTail Attack. Jumaga makes a Tail attack.\n\nSkin Toxins (Costs 2 Actions). Jumaga’s body excretes a dangerous toxin. Until the start of Jumaga’s next turn, creatures that touch it or hit it with a melee attack take 16 (3d10) poison damage.\n\nBestial Hiss (Costs 3 Actions). Jumaga produces a thunderous hiss which terrifies creatures around it. Each creature within 150 feet of Jumaga must succeed on a DC 25 Wisdom saving throw or be Pacified until the end of the creature’s next turn.',
+          inventory: '• Shed Iridescent Scale (Rare alchemy ingredient for Cloud-Walking potions)\n• Crystallized Sky-Sap',
+          services: '• May grant safe aerial passage across the island if appeased with rare cloud-berries or spirit music.',
+          quests: '• [Available] The Corrupted Nest: Something in the lower canopy is agitating Jumaga—calm the spirit before it descends on Yatamon.'
+        },
+        {
+          id: 'npc_chisuay',
+          name: 'Master Chisuay',
+          title: 'Proprietor of the Wandering Teahouse',
+          species_type: 'Dara (Spirit-Touched Elder)',
+          attitude: 'Friendly',
+          location_id: 'loc_yatamon',
+          portrait_url: '',
+          physical_desc: 'A round-shouldered elder wrapped in patchwork moss-green robes, wearing wide spectacles balanced on the tip of their nose and a straw hat hung down their back.',
+          personality_voice: 'Soft-spoken, unhurried, and endlessly curious about travelers’ stories. Always pours tea before answering any serious question.',
+          notes: 'Knows almost every spirit pact made in the Gale Fields over the last sixty years.',
+          linked_npcs: 'npc_jumaga',
+          linked_locations: 'loc_yatamon, loc_arbora',
+          linked_orgs: 'org_mariners',
+          has_statblock: 'no',
+          stat_meta: '', ac: '', hp: '', speed: '',
+          str: '10 (+0)', dex: '12 (+1)', con: '11 (+0)', int: '16 (+3)', wis: '18 (+4)', cha: '15 (+2)',
+          saves: '', skills: 'Insight +6, Nature +5', resist_immune: '', senses: 'Passive Perception 14',
+          languages: 'Common, Torum, Sylvan', cr_pb: '1 (200 XP) | PB +2',
+          traits: '', actions: '', legendary_actions: '',
+          inventory: '• Pot of Calming Lotus Tea (15 gp — grants advantage on next save vs. Frightened)\n• Spirit-Ward Incense (8 gp)\n• Pressed Lily-of-the-Valley Bookmark',
+          services: '• Tea Leaf Divination (5 gp)\n• Potion Ingredient Identification (Free with tea purchase)',
+          quests: '• [Active] Rare Dewdrops: Gather morning dew from the Lily-of-the-Valley glade near Mount Arbora.'
+        }
+      ],
+      organizations: [
+        {
+          id: 'org_mariners',
+          name: 'The Mariners’ Guild',
+          type: 'Sea-Salvage & Coastal Trade Guild',
+          headquarters_id: 'loc_yatamon',
+          motto: '“What the tide takes, the Guild remembers.”',
+          description: 'Divers, boatwrights, and salvage divers who chart Obojima’s treacherous reefs and recover relics from the Shallows.',
+          goals_notes: 'Currently mapping safe sea routes around the eastern whirlpools and hiring adventurers for underwater ruins.',
+          linked_npcs: 'npc_chisuay',
+          linked_locations: 'loc_yatamon'
+        }
+      ]
+    };
+
+    // --- INITIALIZATION ---
+    window.addEventListener('DOMContentLoaded', async () => {
+      initMap();
+      await loadAllData();
+      renderPins();
+      openDirectoryDrawer();
+    });
+
+    function initMap() {
+      map = L.map('map', {
+        crs: L.CRS.Simple,
+        minZoom: -2,
+        maxZoom: 2,
+        zoomControl: true
+      });
+
+      // Load Obojima map image and fit bounds to its natural dimensions
+      const img = new Image();
+      img.onload = function () {
+        const w = this.width || 2500;
+        const h = this.height || 1800;
+        const bounds = [[0, 0], [h, w]];
+        L.imageOverlay(MAP_URL, bounds).addTo(map);
+        map.fitBounds(bounds);
+      };
+      img.onerror = function () {
+        const bounds = [[0, 0], [1800, 2500]];
+        L.imageOverlay(MAP_URL, bounds).addTo(map);
+        map.fitBounds(bounds);
+      };
+      img.src = MAP_URL;
+
+      markersLayer = L.layerGroup().addTo(map);
+
+      map.on('click', (e) => {
+        if (!pinDropMode) return;
+        const y = Math.round(e.latlng.lat);
+        const x = Math.round(e.latlng.lng);
+        togglePinMode(false);
+        openLocationForm({ x, y });
+      });
+    }
+
+    // --- DATA SYNC (Local + Google Apps Script) ---
+    async function loadAllData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        state = JSON.parse(saved);
+      } else {
+        state = JSON.parse(JSON.stringify(SEED_DATA));
+        saveLocal();
+      }
+
+      const scriptUrl = localStorage.getItem(SCRIPT_URL_KEY);
+      if (scriptUrl) {
+        try {
+          const res = await fetch(scriptUrl);
+          const json = await res.json();
+          if (json.status === 'ok' && json.data) {
+            if (json.data.locations.length || json.data.npcs.length || json.data.organizations.length) {
+              state = json.data;
+              saveLocal();
+            }
+          }
+        } catch (err) {
+          console.warn('Offline or Apps Script unreachable, using local cache:', err);
+        }
+      }
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    async function syncRecord(entity, action, record, id = null) {
+      saveLocal();
+      renderPins();
+      const scriptUrl = localStorage.getItem(SCRIPT_URL_KEY);
+      if (!scriptUrl) return;
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          body: JSON.stringify({ entity, action, record, id })
+        });
+      } catch (err) {
+        console.error('Sync failed:', err);
+      }
+    }
+
+    // --- MAP PINS & FILTERING ---
+    function getCategoryIcon(cat) {
+      const icons = {
+        Settlement: '🏘',
+        Spirit: '✨',
+        Shop: '🍵',
+        Landmark: '🌿',
+        Hazard: '⚠'
+      };
+      return icons[cat] || '📍';
+    }
+
+    function renderPins() {
+      markersLayer.clearLayers();
+      state.locations.forEach(loc => {
+        if (activeFilter !== 'ALL' && loc.category !== activeFilter) return;
+        const lat = Number(loc.y) || 900;
+        const lng = Number(loc.x) || 1200;
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-pin pin-${loc.category || 'Landmark'}"><span>${getCategoryIcon(loc.category)}</span></div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 34]
+        });
+
+        const marker = L.marker([lat, lng], { icon, draggable: true });
+        marker.bindTooltip(`<strong>${loc.name}</strong><br><small>${loc.region || ''}</small>`, { direction: 'top', offset: [0, -28] });
+        marker.on('click', () => openLocationDrawer(loc.id));
+        marker.on('dragend', (ev) => {
+          const pos = ev.target.getLatLng();
+          loc.y = Math.round(pos.lat);
+          loc.x = Math.round(pos.lng);
+          syncRecord('location', 'upsert', loc);
+        });
+
+        marker.addTo(markersLayer);
+      });
+    }
+
+    function setFilter(cat, btn) {
+      activeFilter = cat;
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderPins();
+    }
+
+    function togglePinMode(force) {
+      pinDropMode = typeof force === 'boolean' ? force : !pinDropMode;
+      document.getElementById('btnPinMode').classList.toggle('active', pinDropMode);
+      document.getElementById('pinBanner').classList.toggle('show', pinDropMode);
+      document.getElementById('map').style.cursor = pinDropMode ? 'crosshair' : '';
+    }
+
+    // --- DRAWER: LOCATION DETAILS & DIRECTORY ---
+    function openLocationDrawer(locId) {
+      const loc = state.locations.find(l => l.id === locId);
+      if (!loc) return;
+      currentLocationId = locId;
+
+      const drawer = document.getElementById('sideDrawer');
+      drawer.classList.remove('collapsed');
+      document.getElementById('drawerTitle').textContent = loc.name;
+      document.getElementById('drawerSub').textContent = `${loc.region || 'Obojima'} • ${loc.category}`;
+      document.getElementById('btnEditLoc').style.display = 'inline-flex';
+
+      // Pan map smoothly
+      map.setView([Number(loc.y), Number(loc.x)], Math.max(map.getZoom(), 0), { animate: true });
+
+      const localNpcs = state.npcs.filter(n => n.location_id === loc.id);
+      const orgTags = renderCrossTags(loc.organizations, 'org');
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="section-card">
+          <div class="section-title">
+            <span>🍃 Atmosphere & Sights</span>
+          </div>
+          <p class="lore-text" style="font-style:italic; color:#476b53; margin-bottom:8px;">${esc(loc.atmosphere || 'No atmosphere notes yet.')}</p>
+          <p class="lore-text">${esc(loc.description || '')}</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span>📜 Rumors, Hooks & Notes</span>
+          </div>
+          <p class="lore-text">${esc(loc.rumors_hooks || 'No active hooks recorded.')}</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span>🌿 NPCs & Spirits Here (${localNpcs.length})</span>
+            <button class="btn btn-sm btn-bark" onclick="openNpcForm({ location_id: '${loc.id}' })">+ Add NPC</button>
+          </div>
+          <div class="tag-list">
+            ${localNpcs.length
+              ? localNpcs.map(n => `<span class="ref-tag tag-npc" onclick="openNpcModal('${n.id}')">👤 ${esc(n.name)}</span>`).join('')
+              : '<span style="font-size:0.84rem; color:#6e6558;">No NPCs assigned to this location yet.</span>'}
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>🏛 Affiliated Organizations</span></div>
+          <div class="tag-list">${orgTags || '<span style="font-size:0.84rem; color:#6e6558;">None linked.</span>'}</div>
+        </div>
+      `;
+    }
+
+    function openDirectoryDrawer(filterText = '') {
+      currentLocationId = null;
+      const drawer = document.getElementById('sideDrawer');
+      drawer.classList.remove('collapsed');
+      document.getElementById('drawerTitle').textContent = 'Obojima Field Directory';
+      document.getElementById('drawerSub').textContent = `${state.locations.length} Locations • ${state.npcs.length} NPCs • ${state.organizations.length} Orgs`;
+      document.getElementById('btnEditLoc').style.display = 'none';
+
+      const q = filterText.toLowerCase().trim();
+      const locs = state.locations.filter(l => !q || l.name.toLowerCase().includes(q) || (l.region||'').toLowerCase().includes(q));
+      const npcs = state.npcs.filter(n => !q || n.name.toLowerCase().includes(q) || (n.title||'').toLowerCase().includes(q));
+      const orgs = state.organizations.filter(o => !q || o.name.toLowerCase().includes(q));
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>📍 Locations (${locs.length})</span></div>
+          <div class="tag-list">
+            ${locs.map(l => `<span class="ref-tag tag-loc" onclick="openLocationDrawer('${l.id}')">${getCategoryIcon(l.category)} ${esc(l.name)}</span>`).join('') || '<em>No matches</em>'}
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>👤 NPCs & Spirits (${npcs.length})</span></div>
+          <div class="tag-list">
+            ${npcs.map(n => `<span class="ref-tag tag-npc" onclick="openNpcModal('${n.id}')">🌿 ${esc(n.name)}</span>`).join('') || '<em>No matches</em>'}
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>🏛 Organizations (${orgs.length})</span></div>
+          <div class="tag-list">
+            ${orgs.map(o => `<span class="ref-tag tag-org" onclick="openOrgModal('${o.id}')">⚑ ${esc(o.name)}</span>`).join('') || '<em>No matches</em>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleSearch(val) {
+      openDirectoryDrawer(val);
+    }
+
+    function closeDrawer() {
+      document.getElementById('sideDrawer').classList.add('collapsed');
+    }
+
+    // --- CLICKABLE CROSS-REFERENCE TAG ENGINE ---
+    function renderCrossTags(rawList, type) {
+      if (!rawList) return '';
+      const tokens = String(rawList).split(',').map(s => s.trim()).filter(Boolean);
+      return tokens.map(token => {
+        if (type === 'npc') {
+          const found = state.npcs.find(n => n.id === token || n.name.toLowerCase() === token.toLowerCase());
+          if (found) return `<span class="ref-tag tag-npc" onclick="openNpcModal('${found.id}', true)">👤 ${esc(found.name)}</span>`;
+          return `<span class="ref-tag tag-npc">👤 ${esc(token)}</span>`;
+        }
+        if (type === 'loc') {
+          const found = state.locations.find(l => l.id === token || l.name.toLowerCase() === token.toLowerCase());
+          if (found) return `<span class="ref-tag tag-loc" onclick="closeNpcModal(); closeOrgModal(); openLocationDrawer('${found.id}')">📍 ${esc(found.name)}</span>`;
+          return `<span class="ref-tag tag-loc">📍 ${esc(token)}</span>`;
+        }
+        if (type === 'org') {
+          const found = state.organizations.find(o => o.id === token || o.name.toLowerCase() === token.toLowerCase());
+          if (found) return `<span class="ref-tag tag-org" onclick="closeNpcModal(); openOrgModal('${found.id}')">🏛 ${esc(found.name)}</span>`;
+          return `<span class="ref-tag tag-org">🏛 ${esc(token)}</span>`;
+        }
+      }).join('');
+    }
+
+    // --- 3-TAB NOTEBOOK NPC MODAL ---
+    function openNpcModal(npcId, pushHistory = false) {
+      if (pushHistory && currentNpcId && currentNpcId !== npcId) {
+        npcHistory.push(currentNpcId);
+      } else if (!pushHistory) {
+        npcHistory = [];
+      }
+      currentNpcId = npcId;
+      currentNpcTab = 'profile';
+      document.getElementById('npcModal').classList.add('open');
+      renderNpcNotebook();
+    }
+
+    function closeNpcModal() {
+      document.getElementById('npcModal').classList.remove('open');
+      npcHistory = [];
+    }
+
+    function switchNpcTab(tab) {
+      currentNpcTab = tab;
+      renderNpcNotebook();
+    }
+
+    function renderNpcNotebook() {
+      const npc = state.npcs.find(n => n.id === currentNpcId);
+      if (!npc) return;
+
+      // Update Tab active classes
+      document.querySelectorAll('.nb-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.tab === currentNpcTab);
+      });
+
+      const page = document.getElementById('notebookPage');
+      page.classList.toggle('statblock-mode', currentNpcTab === 'statblock');
+
+      // Breadcrumb if navigated from another NPC
+      const bc = document.getElementById('npcBreadcrumb');
+      if (npcHistory.length > 0) {
+        const prevId = npcHistory[npcHistory.length - 1];
+        const prevNpc = state.npcs.find(n => n.id === prevId);
+        bc.innerHTML = `<button class="btn btn-sm" onclick="goBackNpc()">← Back to ${esc(prevNpc ? prevNpc.name : 'Previous')}</button>`;
+      } else {
+        bc.innerHTML = `<span style="font-size:0.78rem; color:#6b5f4f; font-style:italic;">Obojima Field Notes • Entry #${esc(npc.id.slice(-4))}</span>`;
+      }
+
+      const homeLoc = state.locations.find(l => l.id === npc.location_id);
+      const container = document.getElementById('npcTabContent');
+
+      if (currentNpcTab === 'profile') {
+        const allLocLinks = [npc.location_id, ...(npc.linked_locations || '').split(',')].map(s => s.trim()).filter(Boolean);
+        const uniqueLocLinks = [...new Set(allLocLinks)].join(',');
+
+        container.innerHTML = `
+          <div class="npc-header-grid">
+            <div class="polaroid-frame">
+              ${npc.portrait_url
+                ? `<img src="${esc(npc.portrait_url)}" alt="${esc(npc.name)}" />`
+                : `<span class="polaroid-placeholder">🌿</span>`}
+            </div>
+            <div class="npc-title-block">
+              <h2>${esc(npc.name)}</h2>
+              <div class="npc-subtitle">${esc(npc.title || '')} ${npc.species_type ? `• ${esc(npc.species_type)}` : ''}</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                ${npc.attitude ? `<span class="attitude-pill">Attitude: ${esc(npc.attitude)}</span>` : ''}
+                ${homeLoc ? `<span class="ref-tag tag-loc" onclick="closeNpcModal(); openLocationDrawer('${homeLoc.id}')">📍 Based in ${esc(homeLoc.name)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">Physical Description & Aura</div>
+            <div class="nb-content">${esc(npc.physical_desc || 'No physical notes recorded.')}</div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">Personality, Voice & Mannerisms</div>
+            <div class="nb-content">${esc(npc.personality_voice || 'No personality notes recorded.')}</div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">DM Notes, Backstory & Motivations</div>
+            <div class="nb-content">${esc(npc.notes || 'No additional notes.')}</div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">Connections & Cross-References</div>
+            <div class="tag-list">
+              ${renderCrossTags(npc.linked_npcs, 'npc')}
+              ${renderCrossTags(uniqueLocLinks, 'loc')}
+              ${renderCrossTags(npc.linked_orgs, 'org')}
+              ${(!npc.linked_npcs && !uniqueLocLinks && !npc.linked_orgs) ? '<span style="color:#6e6558; font-size:0.86rem;">No linked tags yet.</span>' : ''}
+            </div>
+          </div>
+        `;
+      } else if (currentNpcTab === 'statblock') {
+        if (npc.has_statblock !== 'yes') {
+          container.innerHTML = `
+            <div style="text-align:center; padding:42px 16px;">
+              <p style="font-family:'Lora',serif; font-size:1.05rem; margin-bottom:12px;">No combat stat block recorded for <strong>${esc(npc.name)}</strong> yet.</p>
+              <button class="btn btn-terracotta" onclick="editCurrentNpc()">+ Add 5e Stat Block</button>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="obojima-statblock">
+            <div class="sb-header">
+              <div class="sb-name">${esc(npc.name)}</div>
+              <div class="sb-meta">${esc(npc.stat_meta || npc.species_type || '')}</div>
+            </div>
+
+            <div class="sb-line"><strong>Armor Class</strong> ${esc(npc.ac || '10')}</div>
+            <div class="sb-line"><strong>Hit Points</strong> ${esc(npc.hp || '10')}</div>
+            <div class="sb-line"><strong>Speed</strong> ${esc(npc.speed || '30 ft.')}</div>
+
+            <div class="sb-abilities">
+              <div><div class="sb-stat-label">STR</div><div class="sb-stat-val">${esc(npc.str || '10 (+0)')}</div></div>
+              <div><div class="sb-stat-label">DEX</div><div class="sb-stat-val">${esc(npc.dex || '10 (+0)')}</div></div>
+              <div><div class="sb-stat-label">CON</div><div class="sb-stat-val">${esc(npc.con || '10 (+0)')}</div></div>
+              <div><div class="sb-stat-label">INT</div><div class="sb-stat-val">${esc(npc.int || '10 (+0)')}</div></div>
+              <div><div class="sb-stat-label">WIS</div><div class="sb-stat-val">${esc(npc.wis || '10 (+0)')}</div></div>
+              <div><div class="sb-stat-label">CHA</div><div class="sb-stat-val">${esc(npc.cha || '10 (+0)')}</div></div>
+            </div>
+
+            ${npc.saves ? `<div class="sb-line"><strong>Saving Throws</strong> ${esc(npc.saves)}</div>` : ''}
+            ${npc.skills ? `<div class="sb-line"><strong>Skills</strong> ${esc(npc.skills)}</div>` : ''}
+            ${npc.resist_immune ? `<div class="sb-line">${esc(npc.resist_immune)}</div>` : ''}
+            ${npc.senses ? `<div class="sb-line"><strong>Senses</strong> ${esc(npc.senses)}</div>` : ''}
+            ${npc.languages ? `<div class="sb-line"><strong>Languages</strong> ${esc(npc.languages)}</div>` : ''}
+            ${npc.cr_pb ? `<div class="sb-line"><strong>Challenge / PB</strong> ${esc(npc.cr_pb)}</div>` : ''}
+
+            <div class="sb-divider"></div>
+            ${npc.traits ? `<div class="sb-block-text">${esc(npc.traits)}</div>` : ''}
+
+            ${npc.actions ? `<div class="sb-section-head">Actions</div><div class="sb-block-text">${esc(npc.actions)}</div>` : ''}
+            ${npc.legendary_actions ? `<div class="sb-section-head">Legendary Actions</div><div class="sb-block-text">${esc(npc.legendary_actions)}</div>` : ''}
+          </div>
+        `;
+      } else if (currentNpcTab === 'ledger') {
+        container.innerHTML = `
+          <div class="nb-field">
+            <div class="nb-label">🎒 Inventory, Wares & Potions</div>
+            <div class="nb-content">${esc(npc.inventory || 'No inventory items listed.')}</div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">🍵 Services, Boons & Crafting</div>
+            <div class="nb-content">${esc(npc.services || 'No special services listed.')}</div>
+          </div>
+
+          <div class="nb-field">
+            <div class="nb-label">📜 Quests, Requests & Rumors</div>
+            <div class="nb-content">${esc(npc.quests || 'No quests or hooks listed.')}</div>
+          </div>
+        `;
+      }
+    }
+
+    function goBackNpc() {
+      if (!npcHistory.length) return;
+      const prev = npcHistory.pop();
+      currentNpcId = prev;
+      renderNpcNotebook();
+    }
+
+    // --- ORGANIZATION MODAL ---
+    function openOrgModal(orgId) {
+      const org = state.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      currentOrgId = orgId;
+      document.getElementById('orgModalTitle').textContent = org.name;
+
+      const memberNpcs = state.npcs.filter(n =>
+        (n.linked_orgs || '').toLowerCase().includes(org.id.toLowerCase()) ||
+        (n.linked_orgs || '').toLowerCase().includes(org.name.toLowerCase()) ||
+        (org.linked_npcs || '').toLowerCase().includes(n.id.toLowerCase()) ||
+        (org.linked_npcs || '').toLowerCase().includes(n.name.toLowerCase())
+      );
+
+      const allLocs = [org.headquarters_id, ...(org.linked_locations || '').split(',')].map(s => s.trim()).filter(Boolean);
+
+      document.getElementById('orgModalBody').innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>⚑ ${esc(org.type || 'Faction / Organization')}</span></div>
+          ${org.motto ? `<p style="font-style:italic; color:var(--terracotta); margin-bottom:8px;">${esc(org.motto)}</p>` : ''}
+          <p class="lore-text">${esc(org.description || '')}</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>🧭 Goals, Structure & DM Notes</span></div>
+          <p class="lore-text">${esc(org.goals_notes || 'No notes yet.')}</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>👥 Known Members & Contacts</span></div>
+          <div class="tag-list">
+            ${memberNpcs.map(n => `<span class="ref-tag tag-npc" onclick="closeOrgModal(); openNpcModal('${n.id}')">👤 ${esc(n.name)}</span>`).join('') || '<span style="font-size:0.84rem; color:#6e6558;">No members linked yet.</span>'}
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title"><span>📍 Territories & Headquarters</span></div>
+          <div class="tag-list">
+            ${renderCrossTags([...new Set(allLocs)].join(','), 'loc') || '<span style="font-size:0.84rem; color:#6e6558;">No locations linked.</span>'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('orgModal').classList.add('open');
+    }
+
+    function closeOrgModal() {
+      document.getElementById('orgModal').classList.remove('open');
+    }
+
+    // --- FORMS: LOCATION, NPC, ORG, SYNC ---
+    function openLocationForm(preset = {}) {
+      const isEdit = Boolean(preset.id);
+      const loc = isEdit ? preset : {
+        id: 'loc_' + Date.now(),
+        name: '', region: '', category: 'Settlement',
+        x: preset.x || 1200, y: preset.y || 900,
+        atmosphere: '', description: '', rumors_hooks: '', organizations: ''
+      };
+
+      document.getElementById('editorTitle').textContent = isEdit ? `Edit Location: ${loc.name}` : 'New Obojima Location';
+      document.getElementById('editorBody').innerHTML = `
+        <div class="form-group"><label>Location Name</label><input id="f_name" value="${esc(loc.name)}" /></div>
+        <div class="form-group"><label>Region</label><input id="f_region" placeholder="e.g., Gale Fields, Mount Arbora" value="${esc(loc.region)}" /></div>
+        <div class="form-group"><label>Pin Category</label>
+          <select id="f_category">
+            ${['Settlement','Spirit','Shop','Landmark','Hazard'].map(c => `<option ${loc.category===c?'selected':''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label>Coordinates (X, Y)</label><input id="f_coords" value="${loc.x}, ${loc.y}" /></div>
+        <div class="form-group full"><label>Atmosphere & Sensory Details</label><textarea id="f_atmo">${esc(loc.atmosphere)}</textarea></div>
+        <div class="form-group full"><label>Full Description</label><textarea id="f_desc">${esc(loc.description)}</textarea></div>
+        <div class="form-group full"><label>Rumors, Quest Hooks & DM Notes</label><textarea id="f_hooks">${esc(loc.rumors_hooks)}</textarea></div>
+        <div class="form-group full"><label>Linked Organizations (comma-separated names or IDs)</label><input id="f_orgs" value="${esc(loc.organizations)}" /></div>
+      `;
+
+      document.getElementById('editorFooter').innerHTML = `
+        ${isEdit ? `<button class="btn btn-terracotta" style="margin-right:auto;" onclick="deleteLocation('${loc.id}')">Delete Pin</button>` : ''}
+        <button class="btn btn-bark" onclick="closeEditorModal()">Cancel</button>
+        <button class="btn" onclick="saveLocationForm('${loc.id}')">Save Location</button>
+      `;
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    function saveLocationForm(id) {
+      const [xStr, yStr] = document.getElementById('f_coords').value.split(',');
+      const record = {
+        id,
+        name: document.getElementById('f_name').value.trim() || 'Unnamed Pin',
+        region: document.getElementById('f_region').value.trim(),
+        category: document.getElementById('f_category').value,
+        x: Number(xStr) || 1200,
+        y: Number(yStr) || 900,
+        atmosphere: document.getElementById('f_atmo').value,
+        description: document.getElementById('f_desc').value,
+        rumors_hooks: document.getElementById('f_hooks').value,
+        organizations: document.getElementById('f_orgs').value
+      };
+      const idx = state.locations.findIndex(l => l.id === id);
+      if (idx >= 0) state.locations[idx] = record;
+      else state.locations.push(record);
+
+      syncRecord('location', 'upsert', record);
+      closeEditorModal();
+      openLocationDrawer(id);
+    }
+
+    function editCurrentLocation() {
+      const loc = state.locations.find(l => l.id === currentLocationId);
+      if (loc) openLocationForm(loc);
+    }
+
+    function deleteLocation(id) {
+      if (!confirm('Remove this map pin?')) return;
+      state.locations = state.locations.filter(l => l.id !== id);
+      syncRecord('location', 'delete', null, id);
+      closeEditorModal();
+      openDirectoryDrawer();
+    }
+
+    function openNpcForm(preset = {}) {
+      const isEdit = Boolean(preset.id);
+      const n = isEdit ? preset : {
+        id: 'npc_' + Date.now(),
+        name: '', title: '', species_type: '', attitude: 'Friendly',
+        location_id: preset.location_id || (state.locations[0] ? state.locations[0].id : ''),
+        portrait_url: '', physical_desc: '', personality_voice: '', notes: '',
+        linked_npcs: '', linked_locations: '', linked_orgs: '',
+        has_statblock: 'no', stat_meta: '', ac: '', hp: '', speed: '30 ft.',
+        str: '10 (+0)', dex: '10 (+0)', con: '10 (+0)', int: '10 (+0)', wis: '10 (+0)', cha: '10 (+0)',
+        saves: '', skills: '', resist_immune: '', senses: '', languages: 'Common', cr_pb: '',
+        traits: '', actions: '', legendary_actions: '',
+        inventory: '', services: '', quests: ''
+      };
+
+      document.getElementById('editorTitle').textContent = isEdit ? `Edit NPC: ${n.name}` : 'New Obojima NPC / Spirit';
+      document.getElementById('editorBody').innerHTML = `
+        <div class="form-group"><label>Name</label><input id="n_name" value="${esc(n.name)}" /></div>
+        <div class="form-group"><label>Title / Role</label><input id="n_title" value="${esc(n.title)}" /></div>
+        <div class="form-group"><label>Species / Spirit Type</label><input id="n_species" value="${esc(n.species_type)}" /></div>
+        <div class="form-group"><label>Attitude</label><input id="n_attitude" value="${esc(n.attitude)}" /></div>
+        <div class="form-group"><label>Primary Location</label>
+          <select id="n_loc">
+            <option value="">-- Unassigned --</option>
+            ${state.locations.map(l => `<option value="${l.id}" ${n.location_id===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label>Portrait Image URL</label><input id="n_img" placeholder="https://..." value="${esc(n.portrait_url)}" /></div>
+
+        <div class="form-group full"><label>Physical Description & Aura</label><textarea id="n_phys">${esc(n.physical_desc)}</textarea></div>
+        <div class="form-group full"><label>Personality, Voice & Mannerisms</label><textarea id="n_pers">${esc(n.personality_voice)}</textarea></div>
+        <div class="form-group full"><label>DM Notes & Backstory</label><textarea id="n_notes">${esc(n.notes)}</textarea></div>
+
+        <div class="form-group"><label>Linked NPCs (comma-separated names)</label><input id="n_lnpcs" value="${esc(n.linked_npcs)}" /></div>
+        <div class="form-group"><label>Linked Locations (comma-separated names)</label><input id="n_llocs" value="${esc(n.linked_locations)}" /></div>
+        <div class="form-group full"><label>Linked Organizations (comma-separated names)</label><input id="n_lorgs" value="${esc(n.linked_orgs)}" /></div>
+
+        <div class="form-group full"><label>🎒 Tab 3: Inventory & Wares</label><textarea id="n_inv">${esc(n.inventory)}</textarea></div>
+        <div class="form-group full"><label>🍵 Tab 3: Services & Boons</label><textarea id="n_serv">${esc(n.services)}</textarea></div>
+        <div class="form-group full"><label>📜 Tab 3: Quests & Rumors</label><textarea id="n_quest">${esc(n.quests)}</textarea></div>
+
+        <div class="form-group full" style="border-top:2px solid #cbbd9f; padding-top:10px;">
+          <label>⚔ Include 5e Stat Block (Tab 2)?</label>
+          <select id="n_has_sb">
+            <option value="no" ${n.has_statblock!=='yes'?'selected':''}>No — Narrative NPC Only</option>
+            <option value="yes" ${n.has_statblock==='yes'?'selected':''}>Yes — Show Full 5e Stat Block</option>
+          </select>
+        </div>
+
+        <div class="form-group full"><label>Size, Type, Alignment</label><input id="n_smeta" placeholder="e.g., Gargantuan Beast, Neutral" value="${esc(n.stat_meta)}" /></div>
+        <div class="form-group"><label>Armor Class</label><input id="n_ac" value="${esc(n.ac)}" /></div>
+        <div class="form-group"><label>Hit Points</label><input id="n_hp" value="${esc(n.hp)}" /></div>
+        <div class="form-group"><label>Speed</label><input id="n_speed" value="${esc(n.speed)}" /></div>
+        <div class="form-group"><label>Challenge / PB</label><input id="n_cr" value="${esc(n.cr_pb)}" /></div>
+
+        <div class="stat-grid-inputs">
+          <div class="form-group"><label>STR</label><input id="n_str" value="${esc(n.str)}" /></div>
+          <div class="form-group"><label>DEX</label><input id="n_dex" value="${esc(n.dex)}" /></div>
+          <div class="form-group"><label>CON</label><input id="n_con" value="${esc(n.con)}" /></div>
+          <div class="form-group"><label>INT</label><input id="n_int" value="${esc(n.int)}" /></div>
+          <div class="form-group"><label>WIS</label><input id="n_wis" value="${esc(n.wis)}" /></div>
+          <div class="form-group"><label>CHA</label><input id="n_cha" value="${esc(n.cha)}" /></div>
+        </div>
+
+        <div class="form-group"><label>Saving Throws</label><input id="n_saves" value="${esc(n.saves)}" /></div>
+        <div class="form-group"><label>Skills</label><input id="n_skills" value="${esc(n.skills)}" /></div>
+        <div class="form-group full"><label>Resistances / Immunities</label><input id="n_res" value="${esc(n.resist_immune)}" /></div>
+        <div class="form-group"><label>Senses</label><input id="n_senses" value="${esc(n.senses)}" /></div>
+        <div class="form-group"><label>Languages</label><input id="n_lang" value="${esc(n.languages)}" /></div>
+
+        <div class="form-group full"><label>Traits & Special Abilities</label><textarea id="n_traits">${esc(n.traits)}</textarea></div>
+        <div class="form-group full"><label>Actions</label><textarea id="n_actions">${esc(n.actions)}</textarea></div>
+        <div class="form-group full"><label>Legendary Actions</label><textarea id="n_leg">${esc(n.legendary_actions)}</textarea></div>
+      `;
+
+      document.getElementById('editorFooter').innerHTML = `
+        ${isEdit ? `<button class="btn btn-terracotta" style="margin-right:auto;" onclick="deleteNpc('${n.id}')">Delete NPC</button>` : ''}
+        <button class="btn btn-bark" onclick="closeEditorModal()">Cancel</button>
+        <button class="btn" onclick="saveNpcForm('${n.id}')">Save Notebook Entry</button>
+      `;
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    function saveNpcForm(id) {
+      const record = {
+        id,
+        name: document.getElementById('n_name').value.trim() || 'Unnamed NPC',
+        title: document.getElementById('n_title').value.trim(),
+        species_type: document.getElementById('n_species').value.trim(),
+        attitude: document.getElementById('n_attitude').value.trim(),
+        location_id: document.getElementById('n_loc').value,
+        portrait_url: document.getElementById('n_img').value.trim(),
+        physical_desc: document.getElementById('n_phys').value,
+        personality_voice: document.getElementById('n_pers').value,
+        notes: document.getElementById('n_notes').value,
+        linked_npcs: document.getElementById('n_lnpcs').value,
+        linked_locations: document.getElementById('n_llocs').value,
+        linked_orgs: document.getElementById('n_lorgs').value,
+        inventory: document.getElementById('n_inv').value,
+        services: document.getElementById('n_serv').value,
+        quests: document.getElementById('n_quest').value,
+        has_statblock: document.getElementById('n_has_sb').value,
+        stat_meta: document.getElementById('n_smeta').value,
+        ac: document.getElementById('n_ac').value,
+        hp: document.getElementById('n_hp').value,
+        speed: document.getElementById('n_speed').value,
+        cr_pb: document.getElementById('n_cr').value,
+        str: document.getElementById('n_str').value,
+        dex: document.getElementById('n_dex').value,
+        con: document.getElementById('n_con').value,
+        int: document.getElementById('n_int').value,
+        wis: document.getElementById('n_wis').value,
+        cha: document.getElementById('n_cha').value,
+        saves: document.getElementById('n_saves').value,
+        skills: document.getElementById('n_skills').value,
+        resist_immune: document.getElementById('n_res').value,
+        senses: document.getElementById('n_senses').value,
+        languages: document.getElementById('n_lang').value,
+        traits: document.getElementById('n_traits').value,
+        actions: document.getElementById('n_actions').value,
+        legendary_actions: document.getElementById('n_leg').value
+      };
+
+      const idx = state.npcs.findIndex(x => x.id === id);
+      if (idx >= 0) state.npcs[idx] = record;
+      else state.npcs.push(record);
+
+      syncRecord('npc', 'upsert', record);
+      closeEditorModal();
+      openNpcModal(id);
+      if (currentLocationId) openLocationDrawer(currentLocationId);
+    }
+
+    function editCurrentNpc() {
+      const npc = state.npcs.find(n => n.id === currentNpcId);
+      if (npc) openNpcForm(npc);
+    }
+
+    function deleteNpc(id) {
+      if (!confirm('Delete this NPC notebook entry?')) return;
+      state.npcs = state.npcs.filter(n => n.id !== id);
+      syncRecord('npc', 'delete', null, id);
+      closeEditorModal();
+      closeNpcModal();
+      if (currentLocationId) openLocationDrawer(currentLocationId);
+      else openDirectoryDrawer();
+    }
+
+    function openOrgForm(preset = {}) {
+      const isEdit = Boolean(preset.id);
+      const o = isEdit ? preset : {
+        id: 'org_' + Date.now(),
+        name: '', type: '', headquarters_id: '', motto: '',
+        description: '', goals_notes: '', linked_npcs: '', linked_locations: ''
+      };
+
+      document.getElementById('editorTitle').textContent = isEdit ? `Edit Organization: ${o.name}` : 'New Organization / Guild';
+      document.getElementById('editorBody').innerHTML = `
+        <div class="form-group"><label>Organization Name</label><input id="o_name" value="${esc(o.name)}" /></div>
+        <div class="form-group"><label>Type / Category</label><input id="o_type" placeholder="e.g., Guild, Coven, Academy" value="${esc(o.type)}" /></div>
+        <div class="form-group"><label>Headquarters Location</label>
+          <select id="o_hq">
+            <option value="">-- None --</option>
+            ${state.locations.map(l => `<option value="${l.id}" ${o.headquarters_id===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label>Motto / Creed</label><input id="o_motto" value="${esc(o.motto)}" /></div>
+        <div class="form-group full"><label>Description</label><textarea id="o_desc">${esc(o.description)}</textarea></div>
+        <div class="form-group full"><label>Goals, Leadership & DM Notes</label><textarea id="o_goals">${esc(o.goals_notes)}</textarea></div>
+        <div class="form-group"><label>Linked NPCs (comma-separated names)</label><input id="o_npcs" value="${esc(o.linked_npcs)}" /></div>
+        <div class="form-group"><label>Linked Locations (comma-separated names)</label><input id="o_locs" value="${esc(o.linked_locations)}" /></div>
+      `;
+
+      document.getElementById('editorFooter').innerHTML = `
+        ${isEdit ? `<button class="btn btn-terracotta" style="margin-right:auto;" onclick="deleteOrg('${o.id}')">Delete Org</button>` : ''}
+        <button class="btn btn-bark" onclick="closeEditorModal()">Cancel</button>
+        <button class="btn" onclick="saveOrgForm('${o.id}')">Save Organization</button>
+      `;
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    function saveOrgForm(id) {
+      const record = {
+        id,
+        name: document.getElementById('o_name').value.trim() || 'Unnamed Org',
+        type: document.getElementById('o_type').value.trim(),
+        headquarters_id: document.getElementById('o_hq').value,
+        motto: document.getElementById('o_motto').value.trim(),
+        description: document.getElementById('o_desc').value,
+        goals_notes: document.getElementById('o_goals').value,
+        linked_npcs: document.getElementById('o_npcs').value,
+        linked_locations: document.getElementById('o_locs').value
+      };
+      const idx = state.organizations.findIndex(x => x.id === id);
+      if (idx >= 0) state.organizations[idx] = record;
+      else state.organizations.push(record);
+
+      syncRecord('organization', 'upsert', record);
+      closeEditorModal();
+      openOrgModal(id);
+    }
+
+    function editCurrentOrg() {
+      const org = state.organizations.find(o => o.id === currentOrgId);
+      if (org) openOrgForm(org);
+    }
+
+    function deleteOrg(id) {
+      if (!confirm('Delete this organization?')) return;
+      state.organizations = state.organizations.filter(o => o.id !== id);
+      syncRecord('organization', 'delete', null, id);
+      closeEditorModal();
+      closeOrgModal();
+    }
+
+    function openSyncModal() {
+      const currentUrl = localStorage.getItem(SCRIPT_URL_KEY) || '';
+      document.getElementById('editorTitle').textContent = 'Google Sheets Live Sync';
+      document.getElementById('editorBody').innerHTML = `
+        <div class="form-group full">
+          <label>Google Apps Script Web App URL</label>
+          <input id="sync_url" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(currentUrl)}" />
+          <small style="color:#5b5347; margin-top:4px;">Paste your deployed Apps Script Web App URL here so edits sync across your PC and phone.</small>
+        </div>
+        <div class="form-group full" style="display:flex; flex-direction:row; gap:8px; margin-top:8px;">
+          <button class="btn btn-bark" onclick="exportBackupJson()">⬇ Download JSON Backup</button>
+        </div>
+      `;
+      document.getElementById('editorFooter').innerHTML = `
+        <button class="btn btn-bark" onclick="closeEditorModal()">Close</button>
+        <button class="btn" onclick="saveSyncUrl()">Save & Sync Now</button>
+      `;
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    async function saveSyncUrl() {
+      const url = document.getElementById('sync_url').value.trim();
+      if (url) localStorage.setItem(SCRIPT_URL_KEY, url);
+      else localStorage.removeItem(SCRIPT_URL_KEY);
+      closeEditorModal();
+      await loadAllData();
+      renderPins();
+      openDirectoryDrawer();
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'obojima-dm-atlas-backup.json';
+      a.click();
+    }
+
+    function closeEditorModal() {
+      document.getElementById('editorModal').classList.remove('open');
+    }
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
