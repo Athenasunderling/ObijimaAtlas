@@ -66,6 +66,10 @@
       gap: 10px;
     }
 
+    .leaflet-top.leaflet-left .leaflet-control-zoom {
+  display: none !important;
+    }
+    
     .brand h1 {
       font-family: 'Cormorant Garamond', serif;
       font-size: 1.55rem;
@@ -925,7 +929,7 @@
         crs: L.CRS.Simple,
         minZoom: -2,
         maxZoom: 2,
-        zoomControl: true
+        zoomControl: false
       });
 
       L.control.zoom({ position: 'bottomleft' }).addTo(map);
