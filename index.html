@@ -67,7 +67,7 @@
     }
 
     .leaflet-top.leaflet-left .leaflet-control-zoom {
-  display: none !important;
+      display: none !important;
     }
     
     .brand h1 {
@@ -606,6 +606,40 @@
       white-space: pre-wrap;
     }
 
+    /* Organization Emblem / Photo Banner */
+    .org-hero {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .org-emblem {
+      width: 96px;
+      height: 96px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      border: 2px solid var(--bark-warm);
+      background: var(--parchment-stat);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+    }
+    .org-emblem img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .upload-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .upload-row input[type="text"] {
+      flex: 1;
+    }
+
     /* --- FORMS & EDITOR MODALS --- */
     .form-modal {
       background: var(--parchment-bg);
@@ -908,6 +942,7 @@
           type: 'Sea-Salvage & Coastal Trade Guild',
           headquarters_id: 'loc_yatamon',
           motto: '“What the tide takes, the Guild remembers.”',
+          image_url: '',
           description: 'Divers, boatwrights, and salvage divers who chart Obojima’s treacherous reefs and recover relics from the Shallows.',
           goals_notes: 'Currently mapping safe sea routes around the eastern whirlpools and hiring adventurers for underwater ruins.',
           linked_npcs: 'npc_chisuay',
@@ -1362,12 +1397,41 @@
         (org.linked_npcs || '').toLowerCase().includes(n.name.toLowerCase())
       );
 
-      const allLocs = [org.headquarters_id, ...(org.linked_locations || '').split(',')].map(s => s.trim()).filter(Boolean);
+      // Resolve Headquarters (either a mapped location ID/name or an unmapped custom place)
+      const hqRaw = (org.headquarters_id || '').trim();
+      const matchedHqLoc = state.locations.find(
+        l => l.id === hqRaw || l.name.toLowerCase() === hqRaw.toLowerCase()
+      );
+
+      let hqBadgeHtml = '';
+      if (matchedHqLoc) {
+        hqBadgeHtml = `<span class="ref-tag tag-loc" onclick="closeOrgModal(); openLocationDrawer('${matchedHqLoc.id}')">🏰 HQ: ${esc(matchedHqLoc.name)}</span>`;
+      } else if (hqRaw) {
+        hqBadgeHtml = `<span class="ref-tag tag-loc" style="cursor:default;" title="Not yet pinned on map">🏰 HQ: ${esc(hqRaw)} (Unmapped)</span>`;
+      }
+
+      // Combine additional linked locations (excluding HQ if already matched)
+      const extraLocs = (org.linked_locations || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(s => s && (!matchedHqLoc || (s !== matchedHqLoc.id && s.toLowerCase() !== matchedHqLoc.name.toLowerCase())));
 
       document.getElementById('orgModalBody').innerHTML = `
         <div class="section-card">
-          <div class="section-title"><span>⚑ ${esc(org.type || 'Faction / Organization')}</span></div>
-          ${org.motto ? `<p style="font-style:italic; color:var(--terracotta); margin-bottom:8px;">${esc(org.motto)}</p>` : ''}
+          <div class="org-hero">
+            ${org.image_url ? `
+              <div class="org-emblem">
+                <img src="${esc(org.image_url)}" alt="${esc(org.name)}" />
+              </div>
+            ` : ''}
+            <div style="flex:1;">
+              <div class="section-title" style="margin-bottom:4px;">
+                <span>⚑ ${esc(org.type || 'Faction / Organization')}</span>
+              </div>
+              ${org.motto ? `<p style="font-style:italic; color:var(--terracotta); margin-bottom:6px;">${esc(org.motto)}</p>` : ''}
+              ${hqBadgeHtml ? `<div style="margin-top:4px;">${hqBadgeHtml}</div>` : ''}
+            </div>
+          </div>
           <p class="lore-text">${esc(org.description || '')}</p>
         </div>
 
@@ -1384,9 +1448,11 @@
         </div>
 
         <div class="section-card">
-          <div class="section-title"><span>📍 Territories & Headquarters</span></div>
+          <div class="section-title"><span>📍 Territories & Other Locations</span></div>
           <div class="tag-list">
-            ${renderCrossTags([...new Set(allLocs)].join(','), 'loc') || '<span style="font-size:0.84rem; color:#6e6558;">No locations linked.</span>'}
+            ${hqBadgeHtml}
+            ${renderCrossTags(extraLocs.join(','), 'loc')}
+            ${(!hqBadgeHtml && !extraLocs.length) ? '<span style="font-size:0.84rem; color:#6e6558;">No locations linked.</span>' : ''}
           </div>
         </div>
       `;
@@ -1489,13 +1555,26 @@
         <div class="form-group"><label>Title / Role</label><input id="n_title" value="${esc(n.title)}" /></div>
         <div class="form-group"><label>Species / Spirit Type</label><input id="n_species" value="${esc(n.species_type)}" /></div>
         <div class="form-group"><label>Attitude</label><input id="n_attitude" value="${esc(n.attitude)}" /></div>
-        <div class="form-group"><label>Primary Location</label>
+        <div class="form-group full"><label>Primary Location</label>
           <select id="n_loc">
             <option value="">-- Unassigned --</option>
             ${state.locations.map(l => `<option value="${l.id}" ${n.location_id===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group"><label>Portrait Image URL</label><input id="n_img" placeholder="https://..." value="${esc(n.portrait_url)}" /></div>
+
+        <div class="form-group full">
+          <label>Portrait Picture (Upload or Paste URL)</label>
+          <div class="upload-row">
+            <input type="text" id="n_img" placeholder="Paste image URL or upload a file →" value="${esc(n.portrait_url || '')}" oninput="previewNpcImg(this.value)" />
+            <label class="btn btn-bark" style="margin:0; cursor:pointer; white-space:nowrap;">
+              📷 Upload Picture
+              <input type="file" accept="image/*" style="display:none;" onchange="handleImageUpload(this, 'n_img', 'n_img_preview')" />
+            </label>
+          </div>
+          <div id="n_img_preview" style="margin-top:6px;">
+            ${n.portrait_url ? `<img src="${esc(n.portrait_url)}" style="max-height:90px; border-radius:8px; border:1px solid #c5b89e;" />` : ''}
+          </div>
+        </div>
 
         <div class="form-group full"><label>Physical Description & Aura</label><textarea id="n_phys">${esc(n.physical_desc)}</textarea></div>
         <div class="form-group full"><label>Personality, Voice & Mannerisms</label><textarea id="n_pers">${esc(n.personality_voice)}</textarea></div>
@@ -1620,25 +1699,47 @@
       const isEdit = Boolean(preset.id);
       const o = isEdit ? preset : {
         id: 'org_' + Date.now(),
-        name: '', type: '', headquarters_id: '', motto: '',
+        name: '', type: '', headquarters_id: '', motto: '', image_url: '',
         description: '', goals_notes: '', linked_npcs: '', linked_locations: ''
       };
+
+      // If headquarters_id stores an existing location ID, show its readable name in the input
+      const existingHq = state.locations.find(l => l.id === o.headquarters_id);
+      const hqDisplayValue = existingHq ? existingHq.name : (o.headquarters_id || '');
 
       document.getElementById('editorTitle').textContent = isEdit ? `Edit Organization: ${o.name}` : 'New Organization / Guild';
       document.getElementById('editorBody').innerHTML = `
         <div class="form-group"><label>Organization Name</label><input id="o_name" value="${esc(o.name)}" /></div>
         <div class="form-group"><label>Type / Category</label><input id="o_type" placeholder="e.g., Guild, Coven, Academy" value="${esc(o.type)}" /></div>
-        <div class="form-group"><label>Headquarters Location</label>
-          <select id="o_hq">
-            <option value="">-- None --</option>
-            ${state.locations.map(l => `<option value="${l.id}" ${o.headquarters_id===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}
-          </select>
+
+        <div class="form-group">
+          <label>Headquarters (Pick or Type Any Place)</label>
+          <input id="o_hq" list="hq_locations_list" placeholder="Type unmapped place or choose pin..." value="${esc(hqDisplayValue)}" />
+          <datalist id="hq_locations_list">
+            ${state.locations.map(l => `<option value="${esc(l.name)}"></option>`).join('')}
+          </datalist>
         </div>
+
         <div class="form-group"><label>Motto / Creed</label><input id="o_motto" value="${esc(o.motto)}" /></div>
+
+        <div class="form-group full">
+          <label>Crest / Emblem / HQ Picture (Upload or Paste URL)</label>
+          <div class="upload-row">
+            <input type="text" id="o_img" placeholder="Paste image URL or upload a file →" value="${esc(o.image_url || '')}" oninput="previewOrgImg(this.value)" />
+            <label class="btn btn-bark" style="margin:0; cursor:pointer; white-space:nowrap;">
+              📷 Upload Picture
+              <input type="file" accept="image/*" style="display:none;" onchange="handleImageUpload(this, 'o_img', 'o_img_preview')" />
+            </label>
+          </div>
+          <div id="o_img_preview" style="margin-top:6px;">
+            ${o.image_url ? `<img src="${esc(o.image_url)}" style="max-height:90px; border-radius:8px; border:1px solid #c5b89e;" />` : ''}
+          </div>
+        </div>
+
         <div class="form-group full"><label>Description</label><textarea id="o_desc">${esc(o.description)}</textarea></div>
         <div class="form-group full"><label>Goals, Leadership & DM Notes</label><textarea id="o_goals">${esc(o.goals_notes)}</textarea></div>
         <div class="form-group"><label>Linked NPCs (comma-separated names)</label><input id="o_npcs" value="${esc(o.linked_npcs)}" /></div>
-        <div class="form-group"><label>Linked Locations (comma-separated names)</label><input id="o_locs" value="${esc(o.linked_locations)}" /></div>
+        <div class="form-group"><label>Other Linked Locations (comma-separated)</label><input id="o_locs" value="${esc(o.linked_locations)}" /></div>
       `;
 
       document.getElementById('editorFooter').innerHTML = `
@@ -1650,12 +1751,17 @@
     }
 
     function saveOrgForm(id) {
+      const hqInput = document.getElementById('o_hq').value.trim();
+      // If the typed headquarters matches a mapped location name, link its ID; otherwise keep the custom text
+      const matchedLoc = state.locations.find(l => l.name.toLowerCase() === hqInput.toLowerCase());
+
       const record = {
         id,
         name: document.getElementById('o_name').value.trim() || 'Unnamed Org',
         type: document.getElementById('o_type').value.trim(),
-        headquarters_id: document.getElementById('o_hq').value,
+        headquarters_id: matchedLoc ? matchedLoc.id : hqInput,
         motto: document.getElementById('o_motto').value.trim(),
+        image_url: document.getElementById('o_img').value.trim(),
         description: document.getElementById('o_desc').value,
         goals_notes: document.getElementById('o_goals').value,
         linked_npcs: document.getElementById('o_npcs').value,
@@ -1681,6 +1787,56 @@
       syncRecord('organization', 'delete', null, id);
       closeEditorModal();
       closeOrgModal();
+    }
+
+    // --- IMAGE UPLOAD & LIVE PREVIEW HELPERS ---
+    function previewOrgImg(url) {
+      const box = document.getElementById('o_img_preview');
+      if (!box) return;
+      box.innerHTML = url.trim()
+        ? `<img src="${esc(url.trim())}" style="max-height:90px; border-radius:8px; border:1px solid #c5b89e;" />`
+        : '';
+    }
+
+    function previewNpcImg(url) {
+      const box = document.getElementById('n_img_preview');
+      if (!box) return;
+      box.innerHTML = url.trim()
+        ? `<img src="${esc(url.trim())}" style="max-height:90px; border-radius:8px; border:1px solid #c5b89e;" />`
+        : '';
+    }
+
+    function handleImageUpload(fileInput, targetInputId, previewBoxId) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const maxDim = 360;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          document.getElementById(targetInputId).value = dataUrl;
+          if (previewBoxId) {
+            document.getElementById(previewBoxId).innerHTML =
+              `<img src="${dataUrl}" style="max-height:90px; border-radius:8px; border:1px solid #c5b89e;" />`;
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     }
 
     function openSyncModal() {
